@@ -230,8 +230,8 @@
     await Promise.all(Array.from({ length: conc }, run));
   }
   async function heroPreload(prog) {
-    const PK = 0, EST = { q1440: 34e6 + PK, q1080: 22e6 + PK, q720: 11e6 + PK }, DOWN = { q1440: 'q1080', q1080: 'q720' };
-    let pgot = 0; const packs = [];                                   // 1 Dec: the drag scrubs the films themselves - no extra files to wait for
+    const PK = COARSE ? 0 : 9e6, EST = { q1440: 34e6 + PK, q1080: 22e6 + PK, q720: 11e6 + PK }, DOWN = { q1440: 'q1080', q1080: 'q720' };
+    let pgot = 0; const n = V.length, packs = COARSE ? [] : [S.view, (S.view + n - 1) % n].map(k => seqGet(k, b => { pgot += b; }).ready);
     for (;;) {                                                       // a slow line (over ~25 s to go) steps down a size instead of waiting
       const ac = new AbortController(), t0 = performance.now(); let got = 0;
       const add = b => { got += b; prog(Math.min(1, (got + pgot) / EST[HQ])); };
@@ -595,7 +595,7 @@
   // phones / iPads; [count][lengths][jpegs]) and the two sides next to the opening one load with the films, before the
   // curtain lifts - the building turns under the thumb from the first touch.
   const NF = 49, SEQ = [];
-  const packUrl = k => { const n = V.length, a = V[k], b = V[(k + 1) % n]; return `img/hero/pack/${COARSE ? 't/' : ''}${HERO[a.name]}_${HERO[b.name]}.bin`; };
+  const packUrl = k => { const n = V.length, a = V[k], b = V[(k + 1) % n]; return `img/hero/pack/${HERO[a.name]}_${HERO[b.name]}.bin`; };
   function seqGet(k, add) {
     if (!SEQ[k]) SEQ[k] = { blobs: new Array(NF).fill(null), bmps: new Map(), want: new Set(), loading: false, ready: null };
     const q = SEQ[k];
@@ -646,23 +646,34 @@
     const D = vd.duration || 4.04, t = Math.min(D - 0.02, Math.max(0, SCR.vt * D));
     if (!vd.__ready || Math.abs(vd.currentTime - t) > 0.015) { try { vd.currentTime = t; } catch (e) {} }
   }
-  function scrubWarm() { if (heroOn() && !reduce) { const n = V.length; [S.view, (S.view + n - 1) % n, (S.view + 1) % n, (S.view + 2) % n].forEach(k => primeVid(scrubVid(k))); } }
+  /* 1 Dec, later (user: "it glitches while moving; the web must be different from touch; I want the 3D experience we had"):
+     MOUSE = the frame packs again (img/hero/pack, 49 frames per quarter-orbit, decoded ahead into bitmaps): a frame is drawn
+     in the same instant as the picture's place, so nothing waits on a video seek and nothing can glitch.
+     TOUCH = a swipe plays the real turn video to the next side (heroTurn), like the arrows. */
+  function scrubWarm() { if (heroOn() && !reduce && !COARSE) { const n = V.length; [S.view, (S.view + n - 1) % n, (S.view + 1) % n, (S.view + 2) % n].forEach(k => { seqGet(k); for (let i = 0; i < NF; i += 4) seqDecode(k, i); seqDecode(k, NF - 1); seqDecode(k, 1); });
+    setTimeout(() => V.forEach((x, k) => seqGet(k)), 1500); } }
   const nextFrame = cb => { let done = false; const f = () => { if (done) return; done = true; cb(performance.now()); }; requestAnimationFrame(f); setTimeout(f, 40); };
   const scrubKick = () => { if (SCR.raf) return; SCR.raf = 1; nextFrame(scrubDraw); };
   function scrubDraw() {
     SCR.raf = 0; if (!SCR.host) return;
     SCR.d += (SCR.p - SCR.d) * (SCR.settling ? 1 : 0.42);                 // the shown position glides after the hand
-    const n = V.length, p = ((SCR.d % n) + n) % n, k = Math.floor(p) % n, f = p - Math.floor(p);
-    const vd = scrubVid(k); vd.__keep = true; if (vd.parentNode !== SCR.host.node) SCR.host.node.appendChild(vd);
-    if (SCR.vk !== k) { SCR.vk = k; vd.style.opacity = vd.__ready && SV.every((o, j) => !o || j === k || o.style.opacity !== '1') ? '1' : (vd.__ready ? vd.style.opacity : '0'); }   // the clip before stays until this one has its frame
-    SCR.vt = f; scrubSeek();
+    const n = V.length, p = ((SCR.d % n) + n) % n, k = Math.floor(p) % n, f = p - Math.floor(p), i = Math.min(NF - 1, Math.round(f * (NF - 1)));
+    const q = seqGet(k), dir = SCR.vel >= 0 ? 1 : -1;
+    for (let j = -2; j <= 8; j++) { const ii = i + j * dir; if (ii >= 0 && ii < NF) seqDecode(k, ii); }   // ahead in the direction of travel
+    let si = i, bm = q.bmps.get(i);
+    for (let r = 1; r < NF && !bm; r++) { if (q.bmps.get(i - r)) { bm = q.bmps.get(i - r); si = i - r; } else if (q.bmps.get(i + r)) { bm = q.bmps.get(i + r); si = i + r; } }   // nearest decoded frame
+    if (bm && SCR.cv) {
+      SCR.cv.getContext('2d').drawImage(bm, 0, 0, SCR.cv.width, SCR.cv.height); SCR.cv.style.opacity = '1';
+      const a = V[k], b = V[(k + 1) % n], fs = si / (NF - 1); place(a, a.px); place(b, b.px); SCR.host.node.style.left = (a.x + (b.x - a.x) * fs) + 'px';   // place = the frame drawn
+    }
     if (Math.abs(SCR.p - SCR.d) > 0.0015) scrubKick();
   }
   function scrubStart(x) {
     if (SCR.on || S.turning || S.busy || !heroOn() || reduce) return false;
     scrubWarm(); SCR.on = true; HT.on = true; S.turning = true; setHover(null); tip.hidden = true;
     SCR.host = V[S.view]; SCR.p0 = SCR.p = SCR.d = S.view; SCR.settling = false; SCR.lastX = x; SCR.lastT = performance.now(); SCR.vel = 0;
-    SCR.vk = null; SCR.vt = null;
+    if (!SCR.cv) { SCR.cv = document.createElement('canvas'); SCR.cv.className = 'orbit seq'; SCR.cv.width = 1280; SCR.cv.height = 720; }
+    SCR.cv.style.opacity = '0'; SCR.host.node.appendChild(SCR.cv);
     SCR.host.ctx.clearRect(0, 0, SCR.host.w, SCR.host.h); viewsEl.classList.add('is-orbit', 'is-scrub');
     if (SCR.host.vid) SCR.host.vid.pause();
     return true;
@@ -688,12 +699,11 @@
     A.node.style.zIndex = '3'; B.node.getAnimations().forEach(x => x.cancel()); place(B, B.px); B.node.style.left = B.x + 'px'; B.node.classList.add('is-on');
     await new Promise(r => nextFrame(() => nextFrame(r)));
     if (B.vid) B.vid.play().catch(() => {});
-    const SVk = SV[SCR.vk]; if (SVk) await seek0(SVk);
-    const fadeEl = A !== B ? A.node : SVk;
+    const fadeEl = A !== B ? A.node : SCR.cv;
     if (fadeEl && !reduce && !document.hidden) await fadeEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished;
     if (A !== B) { A.node.classList.remove('is-on'); A.node.getAnimations().forEach(x => x.cancel()); place(A, A.px); A.node.style.left = A.x + 'px'; }
     A.node.style.zIndex = '';
-    SV.forEach(o => { if (!o) return; o.getAnimations().forEach(x => x.cancel()); o.style.opacity = '0'; o.__keep = false; orbitHold().appendChild(o); }); SCR.vk = null; SCR.host = null;
+    if (SCR.cv) { SCR.cv.getAnimations().forEach(x => x.cancel()); if (SCR.cv.isConnected) SCR.cv.remove(); } SCR.host = null;
     const dir = i === S.view ? 0 : (((i - S.view) % n + n) % n === 1 ? 1 : -1); S.view = i; if (dir) updateRotor(dir);
     SCR.on = false; HT.on = false; S.turning = false; viewsEl.classList.remove('is-orbit', 'is-scrub'); paint(); heroSync();
   }
@@ -1726,7 +1736,8 @@
         let pull = dx;
         if (small() && !heroOn() && !turned && !S.turning && Math.abs(dx) > 8) { const v = V[S.view], want = down.vx + dx; place(v, want); pull = want - v.x; }   // pull = what is left once the picture is at its edge
         if (SCR.on) { scrubMove(dx, e.clientX); return; }
-        if (heroOn() && !turned && Math.abs(dx) > (e.pointerType === 'mouse' ? 10 : 7) && Math.abs(dx) > Math.abs(dy) * 1.2 && scrubStart(e.clientX)) { turned = true; viewsEl.classList.add('is-drag'); try { viewsEl.setPointerCapture(e.pointerId); } catch (x) {} scrubMove(dx, e.clientX); return; }
+        if (heroOn() && e.pointerType === 'mouse' && !turned && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2 && scrubStart(e.clientX)) { turned = true; viewsEl.classList.add('is-drag'); try { viewsEl.setPointerCapture(e.pointerId); } catch (x) {} scrubMove(dx, e.clientX); return; }
+        if (heroOn() && e.pointerType !== 'mouse' && !turned && !S.turning && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.3) { turned = true; const d = dx > 0 ? 1 : -1; goView(S.view + d, d); return; }   // touch: a swipe = the real turn video, same way round as the mouse drag
         if (!turned && Math.abs(pull) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) { turned = true; viewsEl.classList.add('is-drag'); goView(S.view + (pull < 0 ? 1 : -1), pull < 0 ? 1 : -1); }
         if (Math.abs(dx) > 8) { setHover(null); return; }
       }
