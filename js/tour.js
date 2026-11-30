@@ -356,9 +356,13 @@
   }
   // where a view sits sideways: the building's middle goes to the middle of the free area (desktop) or of the screen
   // (phones, unless the finger has slid it: px), as far as the picture's edges allow
+  // 1 Dec (user: "when I drag, the picture moves left / right instead of the building turning - on any screen size"): with
+  // the living tower the four sides share ONE place on screen - the films already carry the camera move, so the picture
+  // itself never slides; only on phones (picture far wider than the screen) each side keeps its own pan
+  const heroMid = () => V.reduce((a, w) => a + w.mid, 0) / Math.max(1, V.length);
   function place(v, px) {
-    const lo = L.W - L.w, sm = small();
-    v.px = sm ? px : null; v.x = clamp(sm && px != null ? px : L.free / 2 - v.mid * L.w, lo, 0);
+    const lo = L.W - L.w, sm = small(), mid = heroOn() && !sm ? heroMid() : v.mid;
+    v.px = sm ? px : null; v.x = clamp(sm && px != null ? px : L.free / 2 - mid * L.w, lo, 0);
     v.node.style.left = v.x + 'px';
   }
   const VX = () => V[S.view].x;
@@ -1746,6 +1750,13 @@
         if (S.browse === 'floor' && !S.unit) floorHover(unitAt(e.clientX, e.clientY), e); else setHover(unitAt(e.clientX, e.clientY), e);
       }
     });
+    let wsum = 0, wlock = 0, wt = 0;
+    viewsEl.addEventListener('wheel', e => {                         // 1 Dec: a sideways trackpad / Magic Mouse swipe turns the tower (real video)
+      if (!heroOn() || S.mode !== 'tower' || S.stage === 'plan' || planOn() || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault(); const now = performance.now(); if (now - wt > 250) wsum = 0; wt = now;
+      if (now < wlock || S.turning || S.busy) return; wsum += e.deltaX;
+      if (Math.abs(wsum) > 60) { const d = wsum < 0 ? 1 : -1; wsum = 0; wlock = now + 900; goView(S.view + d, d); }
+    }, { passive: false });
     const up = e => {
       viewsEl.classList.remove('is-drag');
       if (SCR.on) { down = null; scrubEnd(); return; }

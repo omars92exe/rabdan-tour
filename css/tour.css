@@ -906,3 +906,6 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 /* 1 Dec: orbits wait (primed) in an invisible holder so iPhone / iPad Safari has them decoded */
 .orbit-hold { position: absolute; left: 0; top: 0; width: 2px; height: 2px; overflow: hidden; opacity: 0; pointer-events: none; }
 .orbit-hold video { width: 2px; height: 2px; }
+
+/* 1 Dec: a sideways trackpad swipe turns the tower, never the browser's back / forward */
+.tour, .views { overscroll-behavior-x: none; }
