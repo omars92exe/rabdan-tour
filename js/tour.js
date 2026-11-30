@@ -637,7 +637,9 @@
         if (SCR.host && SCR.vk === k) {                                // 1 Dec (user: "the building moves first, then the picture flips"): the
           const n = V.length, a = V[k], b = V[(k + 1) % n], fs = Math.min(1, vd.currentTime / (vd.duration || 4.04));   // picture's place follows the
           place(a, a.px); place(b, b.px); SCR.host.node.style.left = (a.x + (b.x - a.x) * fs) + 'px';                     // frame now on screen, never the hand
-          vd.style.opacity = '1'; SV.forEach((o, j) => { if (o && j !== k) o.style.opacity = '0'; }); scrubSeek(); } });
+          if (!SCR.playing) { if (!SCR.shown) { SCR.shown = true; vd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); }
+            vd.style.opacity = '1'; SV.forEach((o, j) => { if (o && j !== k) o.style.opacity = '0'; }); }
+          scrubSeek(); } });
       vd.addEventListener('loadedmetadata', () => { if (!vd.__ready && !vd.seeking) { try { vd.currentTime = 0.001; } catch (e) {} } });   // decode frame 0 now, before any touch
       SV[k] = vd; }
     const vd = SV[k], n = V.length, src = trSrc(V[k], V[(k + 1) % n]);
@@ -647,8 +649,8 @@
   }
   function scrubSeek() {
     const vd = SV[SCR.vk]; if (!vd || vd.seeking || SCR.vt == null || vd.readyState < 1) return;
-    const D = vd.duration || 4.04, t = Math.min(D - 0.02, Math.max(0, SCR.vt * D));
-    if (!vd.__ready || Math.abs(vd.currentTime - t) > 0.015) { try { vd.currentTime = t; } catch (e) {} }
+    const D = vd.duration || 4.04; let t = Math.min(D - 0.02, Math.max(0, SCR.vt * D));
+    if (!vd.__ready || !SCR.shown || Math.abs(vd.currentTime - t) > 0.015 || vd.style.opacity !== '1') { if (Math.abs(vd.currentTime - t) < 0.001) t += 0.001; try { vd.currentTime = t; } catch (e) {} }
   }
   /* 1 Dec, later (user: "it glitches while moving; the web must be different from touch; I want the 3D experience we had"):
      MOUSE = the frame packs again (img/hero/pack, 49 frames per quarter-orbit, decoded ahead into bitmaps): a frame is drawn
@@ -666,16 +668,20 @@
   function scrubDraw() {
     SCR.raf = 0; if (!SCR.host || SCR.playing) return;
     SCR.d += (SCR.p - SCR.d) * 0.5;                                   // the shown position glides after the hand
-    const n = V.length, p = ((SCR.d % n) + n) % n, k = Math.floor(p) % n, f = p - Math.floor(p);
+    const n = V.length, p = ((SCR.d % n) + n) % n; let k = Math.floor(p) % n, f = p - Math.floor(p);
+    if (SCR.vk != null && k !== SCR.vk) {                              // 1 Dec (user: "flickering while I hold"): a hand resting on a side's seam
+      if (k === (SCR.vk + 1) % n && f < 0.05) { k = SCR.vk; f = 1; }   // trembled between the clip ending there and the clip starting there;
+      else if (k === (SCR.vk + n - 1) % n && f > 0.95) { k = SCR.vk; f = 0; }   // the current clip now holds its end frame instead
+    }
     const vd = scrubVid(k); vd.__keep = true; if (vd.parentNode !== SCR.host.node) SCR.host.node.appendChild(vd);
-    if (SCR.vk !== k) { SCR.vk = k; if (vd.__ready && !SV.some((o, j) => o && j !== k && o.style.opacity === '1')) vd.style.opacity = '1'; }   // a new clip shows once its frame is drawn
-    SCR.vt = f; scrubSeek();
+    SCR.vk = k; SCR.vt = f; scrubSeek();                               // the clip appears in its 'seeked' handler, on the hand's frame
     if (Math.abs(SCR.p - SCR.d) > 0.0015) scrubKick();
   }
   function scrubStart(x) {
     if (SCR.on || S.turning || S.busy || !heroOn() || reduce) return false;
     scrubWarm(); SCR.on = true; HT.on = true; S.turning = true; SCR.playing = false; setHover(null); tip.hidden = true;
-    SCR.host = V[S.view]; SCR.p0 = SCR.p = SCR.d = S.view; SCR.lastX = x; SCR.lastT = performance.now(); SCR.vel = 0; SCR.vk = null; SCR.vt = null;
+    SCR.host = V[S.view]; SCR.p0 = SCR.p = SCR.d = S.view; SCR.lastX = x; SCR.lastT = performance.now(); SCR.vel = 0; SCR.vk = null; SCR.vt = null; SCR.shown = false;
+    SV.forEach(o => { if (o) { o.getAnimations().forEach(a => a.cancel()); o.style.opacity = '0'; } });   // no clip shows a frame left from an earlier turn
     SCR.host.ctx.clearRect(0, 0, SCR.host.w, SCR.host.h); viewsEl.classList.add('is-orbit', 'is-scrub');
     if (SCR.host.vid) SCR.host.vid.pause();
     return true;
