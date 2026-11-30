@@ -208,7 +208,7 @@
   // visitor saves data or the line turns out slow (heroPreload steps down)
   let HQ = (() => { try { if (LITE || (navigator.connection && navigator.connection.saveData)) return 'q720';
     return !matchMedia('(pointer: coarse)').matches && innerWidth * (devicePixelRatio || 1) >= 2300 ? 'q1440' : 'q1080'; } catch (e) { return 'q1080'; } })();
-  const heroPoster = v => `img/hero/${HERO[v.name]}_poster.webp?v=1130v8`, heroLoop = v => blobOf(`img/hero/${HERO[v.name]}_loop_${HQ}.mp4?v=1201q`);
+  const heroPoster = v => `img/hero/${HERO[v.name]}_poster.webp?v=1130v8`, heroLoop = v => blobOf(`img/hero/${HERO[v.name]}_loop_${HQ}.mp4?v=1201s`);
   /* 30 Nov (user): the site opens only once the tower films are in memory - the 4 side loops and the 4 orbits round the
      ring (the 4 reverse orbits follow in the background right after). They are held as blob URLs, so every play, seek and
      turn starts at once, and phones / iPads play them too (Safari wants byte ranges, which our server does not give).
@@ -219,7 +219,7 @@
     for (let j = 0; j < n; j++) { const a = vs[(S.view + j) % n], b = vs[(S.view + j + 1) % n]; o.push(back ? `img/hero/tr_${HERO[b.name]}_${HERO[a.name]}${k}.mp4` : `img/hero/tr_${HERO[a.name]}_${HERO[b.name]}${k}.mp4`); }
     return o; };
   async function filmGrab(u, sig, add) {
-    const r = await fetch(u + '?v=1201q', { signal: sig }); if (!r.ok) throw new Error('http ' + r.status);
+    const r = await fetch(u + '?v=1201s', { signal: sig }); if (!r.ok) throw new Error('http ' + r.status);
     const rd = r.body && r.body.getReader(); if (!rd) { const b = await r.blob(); add(b.size); return b; }
     const parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); add(value.length); }
     return new Blob(parts, { type: 'video/mp4' });
@@ -230,8 +230,8 @@
     await Promise.all(Array.from({ length: conc }, run));
   }
   async function heroPreload(prog) {
-    const PK = COARSE ? 6.4e6 : 9e6, EST = { q1440: 34e6 + PK, q1080: 22e6 + PK, q720: 11e6 + PK }, DOWN = { q1440: 'q1080', q1080: 'q720' };
-    let pgot = 0; const n = V.length, packs = [S.view, (S.view + n - 1) % n].map(k => seqGet(k, b => { pgot += b; }).ready);
+    const PK = 0, EST = { q1440: 34e6 + PK, q1080: 22e6 + PK, q720: 11e6 + PK }, DOWN = { q1440: 'q1080', q1080: 'q720' };
+    let pgot = 0; const packs = [];                                   // 1 Dec: the drag scrubs the films themselves - no extra files to wait for
     for (;;) {                                                       // a slow line (over ~25 s to go) steps down a size instead of waiting
       const ac = new AbortController(), t0 = performance.now(); let got = 0;
       const add = b => { got += b; prog(Math.min(1, (got + pgot) / EST[HQ])); };
@@ -520,7 +520,7 @@
   // the orbit between sides: two video layers take turns (the next step is ready while one plays); the side's own layer
   // glides from where side A sits to where side B sits, so the picture lands exactly where B's loop takes over
   const HT = { on: false, els: [] };
-  const trSrc = (a, b) => blobOf(`img/hero/tr_${HERO[a.name]}_${HERO[b.name]}_${HQ}.mp4?v=1201q`);
+  const trSrc = (a, b) => blobOf(`img/hero/tr_${HERO[a.name]}_${HERO[b.name]}_${HQ}.mp4?v=1201s`);
   function trEl(k) { if (!HT.els[k]) { const vd = document.createElement('video'); vd.className = 'orbit'; vd.muted = true; vd.playsInline = true; vd.setAttribute('playsinline', ''); vd.setAttribute('muted', ''); vd.preload = 'auto'; vd.disablePictureInPicture = true; vd.setAttribute('aria-hidden', 'true'); HT.els[k] = vd; } return HT.els[k]; }
   const seek0 = vd => new Promise(r => { if (!vd.seeking && vd.readyState >= 2) return r(); const t = setTimeout(r, 1500), ok = () => { clearTimeout(t); r(); };   // a seek (to frame 0) has landed
     vd.addEventListener('seeked', ok, { once: true }); vd.addEventListener('canplay', ok, { once: true }); });
@@ -621,20 +621,36 @@
     const far = []; SEQ.forEach((q, kk) => { if (q) for (const [j, b] of q.bmps) if (b) far.push([kk === k ? Math.abs(j - i) : 1000 + j, kk, j]); });
     far.sort((a, b) => b[0] - a[0]); for (const [, kk, j] of far) { if (tot <= SEQ_MAX - 4) break; const q = SEQ[kk], b = q.bmps.get(j); if (b) b.close(); q.bmps.delete(j); tot--; }
   }
-  function scrubWarm() { if (heroOn() && !reduce) { const n = V.length, ks = COARSE ? [S.view, (S.view + n - 1) % n] : [S.view, (S.view + n - 1) % n, (S.view + 1) % n, (S.view + 2) % n], st = COARSE ? 8 : 4;   // touch: just the two moves away from this side
-    ks.forEach(k => { const q = seqGet(k); for (let i = 0; i < NF; i += st) seqDecode(k, i); seqDecode(k, NF - 1); seqDecode(k, 1); seqDecode(k, NF - 2); });
-    setTimeout(() => V.forEach((x, k) => seqGet(k)), 1500); } }   // every side's file is in memory soon after (decoded only when needed)
+  /* 1 Dec (user: "move the building left and right with the 8 videos themselves"): the drag no longer shows still
+     frames - it scrubs the real forward orbit video (the same file as the arrows, already in memory as a blob, re-encoded
+     with a keyframe every 4 frames so any frame is a few decodes away). One seek at a time, always to where the hand is
+     now; the next side's clip takes over only once its frame is drawn. */
+  const SV = [];
+  function scrubVid(k) {
+    if (!SV[k]) { const vd = document.createElement('video'); vd.className = 'orbit scrubv'; vd.muted = true; vd.playsInline = true; vd.setAttribute('playsinline', ''); vd.setAttribute('muted', '');
+      vd.preload = 'auto'; vd.disablePictureInPicture = true; vd.setAttribute('aria-hidden', 'true'); vd.style.opacity = '0';
+      vd.addEventListener('seeked', () => { vd.__ready = true; if (SCR.host && SCR.vk === k) { vd.style.opacity = '1'; SV.forEach((o, j) => { if (o && j !== k) o.style.opacity = '0'; }); scrubSeek(); } });
+      SV[k] = vd; }
+    const vd = SV[k], n = V.length, src = trSrc(V[k], V[(k + 1) % n]);
+    if (vd.getAttribute('src') !== src) { vd.src = src; vd.__ready = false; vd.__primedSrc = null; try { vd.load(); } catch (e) {} }
+    if (!vd.isConnected) orbitHold().appendChild(vd);
+    return vd;
+  }
+  function scrubSeek() {
+    const vd = SV[SCR.vk]; if (!vd || vd.seeking || SCR.vt == null || vd.readyState < 1) return;
+    const D = vd.duration || 4.04, t = Math.min(D - 0.02, Math.max(0, SCR.vt * D));
+    if (!vd.__ready || Math.abs(vd.currentTime - t) > 0.015) { try { vd.currentTime = t; } catch (e) {} }
+  }
+  function scrubWarm() { if (heroOn() && !reduce) { const n = V.length; [S.view, (S.view + n - 1) % n, (S.view + 1) % n, (S.view + 2) % n].forEach(k => primeVid(scrubVid(k))); } }
   const nextFrame = cb => { let done = false; const f = () => { if (done) return; done = true; cb(performance.now()); }; requestAnimationFrame(f); setTimeout(f, 40); };
   const scrubKick = () => { if (SCR.raf) return; SCR.raf = 1; nextFrame(scrubDraw); };
   function scrubDraw() {
     SCR.raf = 0; if (!SCR.host) return;
     SCR.d += (SCR.p - SCR.d) * (SCR.settling ? 1 : 0.42);                 // the shown position glides after the hand
-    const n = V.length, p = ((SCR.d % n) + n) % n, k = Math.floor(p) % n, f = p - Math.floor(p), i = Math.min(NF - 1, Math.round(f * (NF - 1)));
-    const q = seqGet(k), dir = SCR.vel >= 0 ? 1 : -1;
-    for (let j = -2; j <= 6; j++) { const ii = i + j * dir; if (ii >= 0 && ii < NF) seqDecode(k, ii); }   // ahead in the direction of travel
-    let bm = q.bmps.get(i);
-    if (!bm) { for (let r = 1; r < NF && !bm; r++) bm = q.bmps.get(i - r) || q.bmps.get(i + r); }   // nearest frame already decoded
-    if (bm && SCR.cv) { const g = SCR.cv.getContext('2d'); g.drawImage(bm, 0, 0, SCR.cv.width, SCR.cv.height); SCR.cv.style.opacity = '1'; }
+    const n = V.length, p = ((SCR.d % n) + n) % n, k = Math.floor(p) % n, f = p - Math.floor(p);
+    const vd = scrubVid(k); vd.__keep = true; if (vd.parentNode !== SCR.host.node) SCR.host.node.appendChild(vd);
+    if (SCR.vk !== k) { SCR.vk = k; if (!vd.__ready) vd.style.opacity = '0'; }   // the clip before stays on screen until this one has its frame
+    SCR.vt = f; scrubSeek();
     const a = V[k], b = V[(k + 1) % n]; place(a, a.px); place(b, b.px); SCR.host.node.style.left = (a.x + (b.x - a.x) * f) + 'px';
     if (Math.abs(SCR.p - SCR.d) > 0.0015) scrubKick();
   }
@@ -642,8 +658,7 @@
     if (SCR.on || S.turning || S.busy || !heroOn() || reduce) return false;
     scrubWarm(); SCR.on = true; HT.on = true; S.turning = true; setHover(null); tip.hidden = true;
     SCR.host = V[S.view]; SCR.p0 = SCR.p = SCR.d = S.view; SCR.settling = false; SCR.lastX = x; SCR.lastT = performance.now(); SCR.vel = 0;
-    if (!SCR.cv) { SCR.cv = document.createElement('canvas'); SCR.cv.className = 'orbit seq'; SCR.cv.width = 1280; SCR.cv.height = 720; }
-    SCR.cv.style.opacity = '0'; SCR.host.node.appendChild(SCR.cv);
+    SCR.vk = null; SCR.vt = null;
     SCR.host.ctx.clearRect(0, 0, SCR.host.w, SCR.host.h); viewsEl.classList.add('is-orbit', 'is-scrub');
     if (SCR.host.vid) SCR.host.vid.pause();
     return true;
@@ -669,11 +684,12 @@
     A.node.style.zIndex = '3'; B.node.getAnimations().forEach(x => x.cancel()); place(B, B.px); B.node.style.left = B.x + 'px'; B.node.classList.add('is-on');
     await new Promise(r => nextFrame(() => nextFrame(r)));
     if (B.vid) B.vid.play().catch(() => {});
-    const fadeEl = A !== B ? A.node : SCR.cv;
+    const SVk = SV[SCR.vk]; if (SVk) await seek0(SVk);
+    const fadeEl = A !== B ? A.node : SVk;
     if (fadeEl && !reduce && !document.hidden) await fadeEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished;
     if (A !== B) { A.node.classList.remove('is-on'); A.node.getAnimations().forEach(x => x.cancel()); place(A, A.px); A.node.style.left = A.x + 'px'; }
     A.node.style.zIndex = '';
-    if (SCR.cv) { SCR.cv.getAnimations().forEach(x => x.cancel()); if (SCR.cv.isConnected) SCR.cv.remove(); } SCR.host = null;
+    SV.forEach(o => { if (!o) return; o.getAnimations().forEach(x => x.cancel()); o.style.opacity = '0'; o.__keep = false; orbitHold().appendChild(o); }); SCR.vk = null; SCR.host = null;
     const dir = i === S.view ? 0 : (((i - S.view) % n + n) % n === 1 ? 1 : -1); S.view = i; if (dir) updateRotor(dir);
     SCR.on = false; HT.on = false; S.turning = false; viewsEl.classList.remove('is-orbit', 'is-scrub'); paint(); heroSync();
   }
