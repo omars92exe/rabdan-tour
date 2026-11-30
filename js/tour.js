@@ -230,8 +230,8 @@
     await Promise.all(Array.from({ length: conc }, run));
   }
   async function heroPreload(prog) {
-    const PK = COARSE ? 0 : 9e6, EST = { q1440: 34e6 + PK, q1080: 22e6 + PK, q720: 11e6 + PK }, DOWN = { q1440: 'q1080', q1080: 'q720' };
-    let pgot = 0; const n = V.length, packs = COARSE ? [] : [S.view, (S.view + n - 1) % n].map(k => seqGet(k, b => { pgot += b; }).ready);
+    const PK = 0, EST = { q1440: 34e6 + PK, q1080: 22e6 + PK, q720: 11e6 + PK }, DOWN = { q1440: 'q1080', q1080: 'q720' };
+    let pgot = 0; const packs = [];                                   // drag = turn video: no frame packs to load
     for (;;) {                                                       // a slow line (over ~25 s to go) steps down a size instead of waiting
       const ac = new AbortController(), t0 = performance.now(); let got = 0;
       const add = b => { got += b; prog(Math.min(1, (got + pgot) / EST[HQ])); };
@@ -654,7 +654,7 @@
      MOUSE = the frame packs again (img/hero/pack, 49 frames per quarter-orbit, decoded ahead into bitmaps): a frame is drawn
      in the same instant as the picture's place, so nothing waits on a video seek and nothing can glitch.
      TOUCH = a swipe plays the real turn video to the next side (heroTurn), like the arrows. */
-  function scrubWarm() { if (heroOn() && !reduce && !COARSE) { const n = V.length; [S.view, (S.view + n - 1) % n, (S.view + 1) % n, (S.view + 2) % n].forEach(k => { seqGet(k); for (let i = 0; i < NF; i += 4) seqDecode(k, i); seqDecode(k, NF - 1); seqDecode(k, 1); });
+  function scrubWarm() { if (false) { const n = V.length; [S.view, (S.view + n - 1) % n, (S.view + 1) % n, (S.view + 2) % n].forEach(k => { seqGet(k); for (let i = 0; i < NF; i += 4) seqDecode(k, i); seqDecode(k, NF - 1); seqDecode(k, 1); });
     setTimeout(() => V.forEach((x, k) => seqGet(k)), 1500); } }
   const nextFrame = cb => { let done = false; const f = () => { if (done) return; done = true; cb(performance.now()); }; requestAnimationFrame(f); setTimeout(f, 40); };
   const scrubKick = () => { if (SCR.raf) return; SCR.raf = 1; nextFrame(scrubDraw); };
@@ -1740,8 +1740,8 @@
         let pull = dx;
         if (small() && !heroOn() && !turned && !S.turning && Math.abs(dx) > 8) { const v = V[S.view], want = down.vx + dx; place(v, want); pull = want - v.x; }   // pull = what is left once the picture is at its edge
         if (SCR.on) { scrubMove(dx, e.clientX); return; }
-        if (heroOn() && e.pointerType === 'mouse' && !turned && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2 && scrubStart(e.clientX)) { turned = true; viewsEl.classList.add('is-drag'); try { viewsEl.setPointerCapture(e.pointerId); } catch (x) {} scrubMove(dx, e.clientX); return; }
-        if (heroOn() && e.pointerType !== 'mouse' && !turned && !S.turning && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.3) { turned = true; const d = dx > 0 ? 1 : -1; goView(S.view + d, d); return; }   // touch: a swipe = the real turn video, same way round as the mouse drag
+        if (false && scrubStart(e.clientX)) { turned = true; viewsEl.classList.add('is-drag'); try { viewsEl.setPointerCapture(e.pointerId); } catch (x) {} scrubMove(dx, e.clientX); return; }
+        if (heroOn() && !turned && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.3) { turned = true; viewsEl.classList.add('is-drag'); const d = dx > 0 ? 1 : -1; goView(S.view + d, d); return; }   // 1 Dec (user: "the turn videos run only with the arrows, not with the mouse"): mouse drag and finger swipe both play the real turn video, like the arrows (a drag during a turn queues the next side)
         if (!turned && Math.abs(pull) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) { turned = true; viewsEl.classList.add('is-drag'); goView(S.view + (pull < 0 ? 1 : -1), pull < 0 ? 1 : -1); }
         if (Math.abs(dx) > 8) { setHover(null); return; }
       }
