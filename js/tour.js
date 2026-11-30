@@ -629,7 +629,12 @@
   function scrubVid(k) {
     if (!SV[k]) { const vd = document.createElement('video'); vd.className = 'orbit scrubv'; vd.muted = true; vd.playsInline = true; vd.setAttribute('playsinline', ''); vd.setAttribute('muted', '');
       vd.preload = 'auto'; vd.disablePictureInPicture = true; vd.setAttribute('aria-hidden', 'true'); vd.style.opacity = '0';
-      vd.addEventListener('seeked', () => { vd.__ready = true; if (SCR.host && SCR.vk === k) { vd.style.opacity = '1'; SV.forEach((o, j) => { if (o && j !== k) o.style.opacity = '0'; }); scrubSeek(); } });
+      vd.addEventListener('seeked', () => { vd.__ready = true;
+        if (SCR.host && SCR.vk === k) {                                // 1 Dec (user: "the building moves first, then the picture flips"): the
+          const n = V.length, a = V[k], b = V[(k + 1) % n], fs = Math.min(1, vd.currentTime / (vd.duration || 4.04));   // picture's place follows the
+          place(a, a.px); place(b, b.px); SCR.host.node.style.left = (a.x + (b.x - a.x) * fs) + 'px';                     // frame now on screen, never the hand
+          vd.style.opacity = '1'; SV.forEach((o, j) => { if (o && j !== k) o.style.opacity = '0'; }); scrubSeek(); } });
+      vd.addEventListener('loadedmetadata', () => { if (!vd.__ready && !vd.seeking) { try { vd.currentTime = 0.001; } catch (e) {} } });   // decode frame 0 now, before any touch
       SV[k] = vd; }
     const vd = SV[k], n = V.length, src = trSrc(V[k], V[(k + 1) % n]);
     if (vd.getAttribute('src') !== src) { vd.src = src; vd.__ready = false; vd.__primedSrc = null; try { vd.load(); } catch (e) {} }
@@ -649,9 +654,8 @@
     SCR.d += (SCR.p - SCR.d) * (SCR.settling ? 1 : 0.42);                 // the shown position glides after the hand
     const n = V.length, p = ((SCR.d % n) + n) % n, k = Math.floor(p) % n, f = p - Math.floor(p);
     const vd = scrubVid(k); vd.__keep = true; if (vd.parentNode !== SCR.host.node) SCR.host.node.appendChild(vd);
-    if (SCR.vk !== k) { SCR.vk = k; if (!vd.__ready) vd.style.opacity = '0'; }   // the clip before stays on screen until this one has its frame
+    if (SCR.vk !== k) { SCR.vk = k; vd.style.opacity = vd.__ready && SV.every((o, j) => !o || j === k || o.style.opacity !== '1') ? '1' : (vd.__ready ? vd.style.opacity : '0'); }   // the clip before stays until this one has its frame
     SCR.vt = f; scrubSeek();
-    const a = V[k], b = V[(k + 1) % n]; place(a, a.px); place(b, b.px); SCR.host.node.style.left = (a.x + (b.x - a.x) * f) + 'px';
     if (Math.abs(SCR.p - SCR.d) > 0.0015) scrubKick();
   }
   function scrubStart(x) {
