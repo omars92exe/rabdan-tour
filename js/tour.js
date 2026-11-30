@@ -361,7 +361,7 @@
   // itself never slides; only on phones (picture far wider than the screen) each side keeps its own pan
   const heroMid = () => V.reduce((a, w) => a + w.mid, 0) / Math.max(1, V.length);
   function place(v, px) {
-    const lo = L.W - L.w, sm = small(), mid = heroOn() && !sm ? heroMid() : v.mid;
+    const lo = L.W - L.w, sm = small(), mid = heroOn() ? heroMid() : v.mid;
     v.px = sm ? px : null; v.x = clamp(sm && px != null ? px : L.free / 2 - mid * L.w, lo, 0);
     v.node.style.left = v.x + 'px';
   }
@@ -654,60 +654,82 @@
      MOUSE = the frame packs again (img/hero/pack, 49 frames per quarter-orbit, decoded ahead into bitmaps): a frame is drawn
      in the same instant as the picture's place, so nothing waits on a video seek and nothing can glitch.
      TOUCH = a swipe plays the real turn video to the next side (heroTurn), like the arrows. */
-  function scrubWarm() { if (false) { const n = V.length; [S.view, (S.view + n - 1) % n, (S.view + 1) % n, (S.view + 2) % n].forEach(k => { seqGet(k); for (let i = 0; i < NF; i += 4) seqDecode(k, i); seqDecode(k, NF - 1); seqDecode(k, 1); });
-    setTimeout(() => V.forEach((x, k) => seqGet(k)), 1500); } }
+  /* 1 Dec, evening (user: "the videos move with the finger and the mouse: while I HOLD it follows me, when I let go it
+     turns by itself - the same on touch screens - a 3D experience"):
+     HOLD  = the real forward turn video is scrubbed under the hand (one seek at a time, always to where the hand is now;
+             the picture itself never slides - all four sides share one place on screen);
+     LET GO = the video PLAYS on to finish the turn in the way the hand was going (backwards = the reverse clip from the
+             mirrored frame), slowing softly at the end, then the side's live loop takes over on frame 0. */
+  function scrubWarm() { if (heroOn() && !reduce) { const n = V.length; [S.view, (S.view + n - 1) % n, (S.view + 1) % n, (S.view + 2) % n].forEach(k => primeVid(scrubVid(k))); } }
   const nextFrame = cb => { let done = false; const f = () => { if (done) return; done = true; cb(performance.now()); }; requestAnimationFrame(f); setTimeout(f, 40); };
   const scrubKick = () => { if (SCR.raf) return; SCR.raf = 1; nextFrame(scrubDraw); };
   function scrubDraw() {
-    SCR.raf = 0; if (!SCR.host) return;
-    SCR.d += (SCR.p - SCR.d) * (SCR.settling ? 1 : 0.42);                 // the shown position glides after the hand
-    const n = V.length, p = ((SCR.d % n) + n) % n, k = Math.floor(p) % n, f = p - Math.floor(p), i = Math.min(NF - 1, Math.round(f * (NF - 1)));
-    const q = seqGet(k), dir = SCR.vel >= 0 ? 1 : -1;
-    for (let j = -2; j <= 8; j++) { const ii = i + j * dir; if (ii >= 0 && ii < NF) seqDecode(k, ii); }   // ahead in the direction of travel
-    let si = i, bm = q.bmps.get(i);
-    for (let r = 1; r < NF && !bm; r++) { if (q.bmps.get(i - r)) { bm = q.bmps.get(i - r); si = i - r; } else if (q.bmps.get(i + r)) { bm = q.bmps.get(i + r); si = i + r; } }   // nearest decoded frame
-    if (bm && SCR.cv) {
-      SCR.cv.getContext('2d').drawImage(bm, 0, 0, SCR.cv.width, SCR.cv.height); SCR.cv.style.opacity = '1';
-      const a = V[k], b = V[(k + 1) % n], fs = si / (NF - 1); place(a, a.px); place(b, b.px); SCR.host.node.style.left = (a.x + (b.x - a.x) * fs) + 'px';   // place = the frame drawn
-    }
+    SCR.raf = 0; if (!SCR.host || SCR.playing) return;
+    SCR.d += (SCR.p - SCR.d) * 0.5;                                   // the shown position glides after the hand
+    const n = V.length, p = ((SCR.d % n) + n) % n, k = Math.floor(p) % n, f = p - Math.floor(p);
+    const vd = scrubVid(k); vd.__keep = true; if (vd.parentNode !== SCR.host.node) SCR.host.node.appendChild(vd);
+    if (SCR.vk !== k) { SCR.vk = k; if (vd.__ready && !SV.some((o, j) => o && j !== k && o.style.opacity === '1')) vd.style.opacity = '1'; }   // a new clip shows once its frame is drawn
+    SCR.vt = f; scrubSeek();
     if (Math.abs(SCR.p - SCR.d) > 0.0015) scrubKick();
   }
   function scrubStart(x) {
     if (SCR.on || S.turning || S.busy || !heroOn() || reduce) return false;
-    scrubWarm(); SCR.on = true; HT.on = true; S.turning = true; setHover(null); tip.hidden = true;
-    SCR.host = V[S.view]; SCR.p0 = SCR.p = SCR.d = S.view; SCR.settling = false; SCR.lastX = x; SCR.lastT = performance.now(); SCR.vel = 0;
-    if (!SCR.cv) { SCR.cv = document.createElement('canvas'); SCR.cv.className = 'orbit seq'; SCR.cv.width = 1280; SCR.cv.height = 720; }
-    SCR.cv.style.opacity = '0'; SCR.host.node.appendChild(SCR.cv);
+    scrubWarm(); SCR.on = true; HT.on = true; S.turning = true; SCR.playing = false; setHover(null); tip.hidden = true;
+    SCR.host = V[S.view]; SCR.p0 = SCR.p = SCR.d = S.view; SCR.lastX = x; SCR.lastT = performance.now(); SCR.vel = 0; SCR.vk = null; SCR.vt = null;
     SCR.host.ctx.clearRect(0, 0, SCR.host.w, SCR.host.h); viewsEl.classList.add('is-orbit', 'is-scrub');
     if (SCR.host.vid) SCR.host.vid.pause();
     return true;
   }
   function scrubMove(dx, x) {
-    if (!SCR.on) return; const W = root.clientWidth;
-    SCR.p = SCR.p0 + dx / (W * (small() ? 0.8 : 0.55));                                    // 30 Nov (user): grab the building like a 3D model - the drag carries the facade with the hand
-    const now = performance.now(), dt = Math.max(1, now - SCR.lastT); SCR.vel = 0.8 * SCR.vel + 0.2 * ((x - SCR.lastX) / (W * (small() ? 0.8 : 0.55))) / dt * 1000; SCR.lastX = x; SCR.lastT = now;
+    if (!SCR.on || SCR.playing) return; const W = root.clientWidth, span = W * (small() ? 0.8 : 0.55);
+    SCR.p = SCR.p0 + dx / span;                                         // grab the building like a 3D model - the facade follows the hand
+    const now = performance.now(), dt = Math.max(1, now - SCR.lastT); SCR.vel = 0.75 * SCR.vel + 0.25 * ((x - SCR.lastX) / span) / dt * 1000; SCR.lastX = x; SCR.lastT = now;
     scrubKick();
   }
+  let RV = null;
+  function playTo(clip, rate) {                                       // play a clip to its end, slowing softly over the last 30 %
+    return new Promise(res => { let done = false; const D = clip.duration || 4.04;
+      const fin = () => { if (done) return; done = true; clearTimeout(t); res(); }, t = setTimeout(fin, D / 0.5 * 1000 + 1500);
+      clip.onended = fin; clip.playbackRate = rate;
+      const tick = () => { if (done) return; const g = clip.currentTime / D, r = g < 0.7 ? rate : rate - (rate - 0.6) * Math.pow((g - 0.7) / 0.3, 1.5);
+        if (Math.abs(clip.playbackRate - r) > 0.04) clip.playbackRate = r; if (clip.ended || g >= 0.999) fin(); else nextFrame(tick); };
+      const pr = clip.play(); if (pr && pr.then) pr.then(() => nextFrame(tick)).catch(fin); else nextFrame(tick); });
+  }
   async function scrubEnd() {
-    if (!SCR.on) return;
-    const n = V.length; let tgt = Math.round(SCR.p);
-    if (Math.abs(SCR.vel) > 0.6) tgt = SCR.vel > 0 ? Math.ceil(SCR.p - 0.02) : Math.floor(SCR.p + 0.02);   // a flick carries on to the next side
-    const p0 = SCR.d, d = tgt - p0, ms = (reduce || document.hidden) ? 0 : Math.min(650, 180 + Math.abs(d) * 800), t0 = performance.now();   // a hidden tab has no frames: land at once
-    SCR.settling = true;
-    await new Promise(res => { const step = now => { const t = ms ? Math.min(1, (now - t0) / ms) : 1, e = 1 - Math.pow(1 - t, 3); SCR.p = p0 + d * e; SCR.raf = 0; scrubDraw(); t < 1 ? nextFrame(step) : res(); }; if (!ms) step(performance.now()); else nextFrame(step); });
-    const i = ((tgt % n) + n) % n, A = SCR.host, B = V[i];
-    // 1 Dec: same hand-over as the arrows - B's loop sits on frame 0 (seek finished) under the last drag frame, then the
-    // frame fades off it; nothing is shown before it is really drawn
-    if (B.vid) { if (!B.vid.getAttribute('src')) { B.vid.poster = heroPoster(B); B.vid.preload = 'auto'; B.vid.src = heroLoop(B); } try { B.vid.pause(); B.vid.currentTime = 0; } catch (e) {} await seek0(B.vid); }
+    if (!SCR.on || SCR.playing) return; const n = V.length;
+    const p = SCR.p, k0 = Math.floor(p), f = p - k0, k = ((k0 % n) + n) % n;
+    const fwd = Math.abs(SCR.vel) > 0.15 ? SCR.vel > 0 : f >= 0.5;   // let go while moving = carry on that way; still = the nearer side
+    const A = SCR.host, i = fwd ? (k + 1) % n : k, B = V[i]; SCR.playing = true; SCR.d = SCR.p;
+    if (B.vid) { if (!B.vid.getAttribute('src')) { B.vid.poster = heroPoster(B); B.vid.preload = 'auto'; B.vid.src = heroLoop(B); } primeVid(B.vid); try { B.vid.pause(); B.vid.currentTime = 0; } catch (e) {} }
+    const vd = scrubVid(k); vd.__keep = true; if (vd.parentNode !== A.node) A.node.appendChild(vd);
+    const Dv = vd.duration || 4.04; SCR.vt = f; await seek0(vd);
+    if (Math.abs(vd.currentTime - f * Dv) > 0.03) { try { vd.currentTime = Math.min(Dv - 0.02, f * Dv); } catch (e) {} await seek0(vd); }
+    vd.style.opacity = '1'; SV.forEach(o => { if (o && o !== vd) o.style.opacity = '0'; });
+    const remain = fwd ? 1 - f : f, rate = 1.3 + 1.2 * Math.min(1, Math.abs(SCR.vel));   // a flick lands quicker
+    if (!reduce && !document.hidden && remain > 0.02) {
+      if (fwd) await playTo(vd, rate);
+      else {
+        if (!RV) { RV = document.createElement('video'); RV.className = 'orbit'; RV.muted = true; RV.playsInline = true; RV.setAttribute('playsinline', ''); RV.setAttribute('muted', ''); RV.preload = 'auto'; RV.disablePictureInPicture = true; RV.setAttribute('aria-hidden', 'true'); }
+        const src = trSrc(V[(k + 1) % n], V[k]); RV.__keep = true; if (RV.getAttribute('src') !== src) { RV.src = src; try { RV.load(); } catch (e) {} }
+        RV.style.opacity = '0'; A.node.appendChild(RV);
+        const ok = await new Promise(r => { const go = () => { try { RV.currentTime = (RV.duration || 4.04) * (1 - f); } catch (e) {} seek0(RV).then(() => r(true)); };
+          if (RV.readyState >= 1) go(); else { const t = setTimeout(() => r(false), 1200); RV.addEventListener('loadedmetadata', () => { clearTimeout(t); go(); }, { once: true }); } });
+        if (ok) { RV.style.opacity = '1'; await new Promise(r => nextFrame(() => nextFrame(r))); vd.style.opacity = '0'; await playTo(RV, rate); }
+        else { const t0 = performance.now(), ms = 520; await new Promise(res => { const st = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3); SCR.vt = f * (1 - e); scrubSeek(); t < 1 ? nextFrame(st) : res(); }; nextFrame(st); }); SCR.vt = 0; await seek0(vd); }
+      }
+    }
+    // land: B's loop, already on frame 0 (= the clip's last frame), goes under the clip; once drawn, the clip fades off it
     try { await loadView(B); } catch (e) {}
+    if (B.vid) await seek0(B.vid);
     A.node.style.zIndex = '3'; B.node.getAnimations().forEach(x => x.cancel()); place(B, B.px); B.node.style.left = B.x + 'px'; B.node.classList.add('is-on');
     await new Promise(r => nextFrame(() => nextFrame(r)));
     if (B.vid) B.vid.play().catch(() => {});
-    const fadeEl = A !== B ? A.node : SCR.cv;
-    if (fadeEl && !reduce && !document.hidden) await fadeEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished;
+    const fades = A !== B ? [A.node] : [vd, RV].filter(o => o && o.isConnected && o.style.opacity === '1');
+    if (!reduce && !document.hidden) await Promise.all(fades.map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished));
     if (A !== B) { A.node.classList.remove('is-on'); A.node.getAnimations().forEach(x => x.cancel()); place(A, A.px); A.node.style.left = A.x + 'px'; }
     A.node.style.zIndex = '';
-    if (SCR.cv) { SCR.cv.getAnimations().forEach(x => x.cancel()); if (SCR.cv.isConnected) SCR.cv.remove(); } SCR.host = null;
+    [...SV, RV].forEach(o => { if (!o) return; o.getAnimations().forEach(x => x.cancel()); try { o.pause(); } catch (e) {} o.style.opacity = '0'; o.__keep = false; orbitHold().appendChild(o); });
+    SCR.vk = null; SCR.host = null; SCR.playing = false;
     const dir = i === S.view ? 0 : (((i - S.view) % n + n) % n === 1 ? 1 : -1); S.view = i; if (dir) updateRotor(dir);
     SCR.on = false; HT.on = false; S.turning = false; viewsEl.classList.remove('is-orbit', 'is-scrub'); paint(); heroSync();
   }
@@ -1740,7 +1762,7 @@
         let pull = dx;
         if (small() && !heroOn() && !turned && !S.turning && Math.abs(dx) > 8) { const v = V[S.view], want = down.vx + dx; place(v, want); pull = want - v.x; }   // pull = what is left once the picture is at its edge
         if (SCR.on) { scrubMove(dx, e.clientX); return; }
-        if (false && scrubStart(e.clientX)) { turned = true; viewsEl.classList.add('is-drag'); try { viewsEl.setPointerCapture(e.pointerId); } catch (x) {} scrubMove(dx, e.clientX); return; }
+        if (heroOn() && !turned && Math.abs(dx) > (e.pointerType === 'mouse' ? 8 : 6) && Math.abs(dx) > Math.abs(dy) * 1.2 && scrubStart(e.clientX)) { turned = true; viewsEl.classList.add('is-drag'); try { viewsEl.setPointerCapture(e.pointerId); } catch (x) {} scrubMove(dx, e.clientX); return; }
         if (heroOn() && !turned && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.3) { turned = true; viewsEl.classList.add('is-drag'); const d = dx > 0 ? 1 : -1; goView(S.view + d, d); return; }   // 1 Dec (user: "the turn videos run only with the arrows, not with the mouse"): mouse drag and finger swipe both play the real turn video, like the arrows (a drag during a turn queues the next side)
         if (!turned && Math.abs(pull) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) { turned = true; viewsEl.classList.add('is-drag'); goView(S.view + (pull < 0 ? 1 : -1), pull < 0 ? 1 : -1); }
         if (Math.abs(dx) > 8) { setHover(null); return; }

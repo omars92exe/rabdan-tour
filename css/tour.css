@@ -909,3 +909,6 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 
 /* 1 Dec: a sideways trackpad swipe turns the tower, never the browser's back / forward */
 .tour, .views { overscroll-behavior-x: none; }
+
+/* 1 Dec: the first touch eases from the live loop into the turn video (the pigeons / cars never jump) */
+.view video.scrubv { transition: opacity .12s ease-out; }
