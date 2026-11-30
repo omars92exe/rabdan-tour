@@ -902,3 +902,7 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 /* 1 Dec: once loaded, the loading curtain never takes a touch (a stalled fade left it catching every tap / drag) */
 .tour:not(.is-loading) .loader { pointer-events: none; }
 .loader[hidden] { display: none !important; }
+
+/* 1 Dec: orbits wait (primed) in an invisible holder so iPhone / iPad Safari has them decoded */
+.orbit-hold { position: absolute; left: 0; top: 0; width: 2px; height: 2px; overflow: hidden; opacity: 0; pointer-events: none; }
+.orbit-hold video { width: 2px; height: 2px; }

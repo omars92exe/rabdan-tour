@@ -272,7 +272,15 @@
   function heroWarm() {
     if (HT.on || S.mode !== 'tower' || S.stage === 'plan' || planOn()) return;
     const n = V.length, a = V[S.view], nx = V[(S.view + 1) % n], pv = V[(S.view + n - 1) % n];
-    [[0, trSrc(a, nx)], [1, trSrc(a, pv)]].forEach(([k, src]) => { const e = trEl(k); if (e.getAttribute('src') !== src) { e.preload = 'auto'; e.src = src; try { e.load(); } catch (x) {} } });
+    [[0, trSrc(a, nx)], [1, trSrc(a, pv)]].forEach(([k, src]) => { const e = trEl(k); if (e.getAttribute('src') !== src) { e.preload = 'auto'; e.src = src; try { e.load(); } catch (x) {} } if (!e.isConnected) orbitHold().appendChild(e); primeVid(e); });
+  }
+  /* 1 Dec (user: "the transition videos don't show"): iPhone / iPad Safari never buffers a video that has not been played,
+     so the orbit was never "ready", the turn gave up after 3.5 s and fell back to a plain slide. Every orbit now waits in the
+     page (an invisible 1 px holder) and is played for an instant then paused on frame 0 - Safari then has it decoded. */
+  function orbitHold() { let h = viewsEl.querySelector('.orbit-hold'); if (!h) { h = el('div', 'orbit-hold'); h.setAttribute('aria-hidden', 'true'); viewsEl.appendChild(h); } return h; }
+  function primeVid(vd) {
+    if (!vd || vd.__keep || vd.__primedSrc === vd.getAttribute('src')) return; vd.__primedSrc = vd.getAttribute('src'); vd.muted = true;
+    const p = vd.play(); if (p && p.then) p.then(() => { if (!vd.__keep) { vd.pause(); try { vd.currentTime = 0; } catch (e) {} } }).catch(() => { vd.__primedSrc = null; });
   }
   // time of day: the same four sides at sunset, blue hour (and day / night once those pictures exist); the apartment map is shared
   async function setLook(look) {
@@ -528,17 +536,19 @@
        paused and already on frame 0, from the start of the move; the last quarter of the orbit slows down softly (it ended at
        2x speed, still moving and motion-blurred); the side's place follows the clip's own progress, not a timer; and only
        once B's frame is on screen underneath does the orbit fade away over it. */
-    if (B.vid) { if (!B.vid.getAttribute('src')) { B.vid.poster = heroPoster(B); B.vid.preload = 'auto'; B.vid.src = heroLoop(B); } try { B.vid.pause(); B.vid.currentTime = 0; } catch (e) {} }
+    if (B.vid) { if (!B.vid.getAttribute('src')) { B.vid.poster = heroPoster(B); B.vid.preload = 'auto'; B.vid.src = heroLoop(B); } primeVid(B.vid); try { B.vid.pause(); B.vid.currentTime = 0; } catch (e) {} }
     const want = trSrc(path[0], path[1]); let ci = HT.els.findIndex(e => e && e.getAttribute('src') === want);   // warmed ahead (heroWarm) when possible
-    if (ci < 0) { ci = 0; trEl(0).src = want; } let cur = trEl(ci); cur.currentTime = 0;
-    if (!(await canPlay(cur))) { HT.on = false; viewsEl.classList.remove('is-orbit'); return false; }
-    A.node.appendChild(cur); cur.style.opacity = '0';
+    if (ci < 0) { ci = 0; trEl(0).src = want; } let cur = trEl(ci); cur.__keep = true; try { cur.currentTime = 0; } catch (e) {}
+    A.node.appendChild(cur); cur.style.opacity = '0'; cur.muted = true; cur.playbackRate = rate;
+    const started = await new Promise(res => { let done = false; const fin = v => { if (done) return; done = true; clearTimeout(t); cur.removeEventListener('playing', ok); res(v); }, ok = () => fin(true), t = setTimeout(() => fin(cur.readyState >= 3), 4000);
+      cur.addEventListener('playing', ok); const p = cur.play(); if (p && p.catch) p.catch(() => fin(false)); });
+    if (!started) { cur.pause(); cur.remove(); cur.__keep = false; HT.on = false; viewsEl.classList.remove('is-orbit'); return false; }
     await cur.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished;   // loop A -> the orbit's first frame (the same picture)
     if (A.vid) A.vid.pause();
     const SM = f => f * f * (3 - 2 * f);
     for (let k = 1; k <= steps; k++) {
       const to = path[k], last = k === steps; place(to, to.px);
-      let nxt = null; if (!last) { nxt = trEl((ci + k) % 2); nxt.src = trSrc(to, path[k + 1]); nxt.currentTime = 0; nxt.load(); }
+      let nxt = null; if (!last) { nxt = trEl((ci + k) % 2); nxt.__keep = false; nxt.style.opacity = '0'; nxt.src = trSrc(to, path[k + 1]); try { nxt.load(); } catch (e) {} A.node.insertBefore(nxt, cur); primeVid(nxt); }
       const x0 = parseFloat(A.node.style.left) || 0, x1 = to.x; cur.playbackRate = rate;
       await new Promise(res => {
         const D = cur.duration || 4; let done = false;
@@ -551,7 +561,7 @@
         cur.play().then(() => nextFrame(tick)).catch(fin);
       });
       A.node.style.left = x1 + 'px';
-      if (nxt) { if (nxt.readyState < 2) await canPlay(nxt); A.node.appendChild(nxt); nxt.style.opacity = '1'; cur.remove(); cur.style.opacity = '0'; cur = nxt; }
+      if (nxt) { nxt.__keep = true; if (nxt.readyState < 2) await canPlay(nxt); try { nxt.currentTime = 0; } catch (e) {} A.node.appendChild(nxt); nxt.style.opacity = '1'; cur.remove(); cur.style.opacity = '0'; cur.__keep = false; cur = nxt; }
     }
     // land: B's loop, already on frame 0 (the orbit's last frame), is put under the orbit; once drawn, the orbit fades off it
     if (B.vid) {
@@ -564,7 +574,7 @@
     if (B.vid) B.vid.play().catch(() => {});
     await A.node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduce ? 0 : 220, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished;
     A.node.classList.remove('is-on'); A.node.getAnimations().forEach(x => x.cancel()); A.node.style.zIndex = ''; A.node.style.left = A.x + 'px';
-    cur.remove(); cur.style.opacity = '0'; HT.on = false; viewsEl.classList.remove('is-orbit');
+    cur.remove(); cur.style.opacity = '0'; cur.__keep = false; HT.on = false; viewsEl.classList.remove('is-orbit');
     return true;
   }
 
@@ -676,9 +686,10 @@
     if (heroOn() && !reduce) {                                       // 30 Nov: the real orbit, the short way round (or the asked way for one step)
       const f = ((i - S.view) % n + n) % n, d = f === 1 ? 1 : f === n - 1 ? -1 : (f <= n / 2 ? 1 : -1), path = [a];
       for (let k = S.view; k !== i;) { k = ((k + d) % n + n) % n; path.push(V[k]); }
-      try { await loadView(b); } catch (e) {}
+      const lvB = loadView(b).catch(() => {});                       // 1 Dec: no wait before the move - the map loads during it
       S.view = i; updateRotor(d);
       let ok = false; try { ok = await heroTurn(path); } catch (e) { console.warn('[rabdan] orbit', e); }
+      await lvB;
       if (ok) { S.turning = false; paint(); heroSync(); if (turnQ) { const q = turnQ; turnQ = 0; goView(S.view + q, q); } return; }
       S.view = path[0].i; HT.on = false;                             // the clip could not play (weak line): the old soft whip below
     }
