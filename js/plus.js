@@ -22,7 +22,10 @@
   // ---- "Saved" in the top bar
   const reg = $('#registerBtn');
   const bar = document.createElement('button'); bar.type = 'button'; bar.className = 'link saved-link'; bar.id = 'savedBtn';
-  bar.innerHTML = `${HEART}<span class="t">Saved</span><b class="n"></b>`;
+  // 8 Dec (user, iPad: "the heart must read Save / Saved, and not look like the other button"): the list of kept homes is
+  // its own thing - a list sign and "Favourites" - while the heart alone means "save this home"
+  const LIST = '<svg viewBox="0 0 24 24" aria-hidden="true" class="ic-list"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="4" cy="17.5" r="1.1"/></svg>';
+  bar.innerHTML = `${LIST}<span class="t">Favourites</span><b class="n"></b>`; bar.setAttribute('aria-label', 'Your favourites');
   if (reg) reg.insertAdjacentElement('beforebegin', bar);
   bar.addEventListener('click', () => show(!open));
 

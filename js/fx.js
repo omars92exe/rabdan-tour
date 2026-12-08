@@ -55,7 +55,7 @@
     if (long && long.textContent !== w) long.textContent = w;
     const bb = $('#backBtn'); if (bb) bb.setAttribute('aria-label', 'Back' + bw);
     const toLevel = S.stage === 'plan' && S.part !== 'off';
-    const pb = $('#picBack'); if (pb && pb.lastChild) { const w = toLevel ? ` Level ${pad2(S.level)}` : ' All residences'; if (pb.lastChild.nodeType === 3 && pb.lastChild.textContent !== w) pb.lastChild.textContent = w; }
+    const pb = $('#picBack'); if (pb && pb.lastChild) { const w = !S.unit ? ' The tower' : toLevel ? ` Level ${pad2(S.level)}` : ' All residences'; if (pb.lastChild.nodeType === 3 && pb.lastChild.textContent !== w) pb.lastChild.textContent = w; pb.setAttribute('aria-label', 'Back to' + (!S.unit ? ' the tower' : toLevel ? ` the plan of level ${S.level}` : ' all residences')); }   // 8 Dec: on a level plan with no home open, the pill leads back to the tower
     const cc = $('#cardClose'); if (cc) { const w = toLevel ? `←  Back to level ${S.level}` : '←  All residences'; if (cc.textContent !== w) cc.textContent = w; cc.setAttribute('aria-label', toLevel ? `Back to the plan of level ${S.level}` : 'Back to all residences'); }
     { const pn = $('#panel'); if (pn) { const pb = getComputedStyle(pn).paddingBottom; if (root.style.getPropertyValue('--sheet-pb') !== pb) root.style.setProperty('--sheet-pb', pb); } }   // the sticky Enter button sits on the sheet's own edge
     if (key === last) return; last = key;

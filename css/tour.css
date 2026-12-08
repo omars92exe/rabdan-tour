@@ -911,3 +911,30 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .tour, .views { overscroll-behavior-x: none; }
 
 /* 1 Dec: no CSS transition on the drag clips - swaps between clips are instant (same frame at the seam); the first one eases in from code */
+
+/* 8 Dec - the consultant's floor-plan furniture (Floorplan V2): the building elevation with this level lit, the compass,
+   and the views named around the plan */
+.fp-elev { position: absolute; z-index: 4; left: calc(var(--pad) + var(--sal) + 6px); bottom: calc(var(--pad) + var(--sab) + 10px); width: 200px; pointer-events: auto; }
+.fe-art { position: relative; aspect-ratio: 900 / 795; }
+.fe-art::before { content: ""; position: absolute; inset: 0; background: rgba(26, 15, 10, .5); pointer-events: none;
+  -webkit-mask: url(../img/ui/elevation.png) center / 100% 100% no-repeat; mask: url(../img/ui/elevation.png) center / 100% 100% no-repeat; }
+.fe-b { position: absolute; padding: 0; border: 0; margin: 0; background: transparent; cursor: pointer; border-radius: 1px; transition: background-color .25s; }
+.fe-b:hover { background: rgba(166, 153, 147, .45); }
+.fe-r.is-on { background: rgba(166, 153, 147, .92); box-shadow: 0 0 0 1px rgba(255, 250, 244, .6) inset; }
+.fe-o.is-on { background: rgba(112, 131, 129, .92); box-shadow: 0 0 0 1px rgba(255, 250, 244, .6) inset; }
+.fp-elev:not(.is-off) .fe-o, .fp-elev.is-off .fe-r { pointer-events: none; }
+.fp-elev.is-off .fe-o:not(.is-on):hover { background: rgba(112, 131, 129, .4); }
+.fe-lbl { margin: 8px 0 0; font-size: 10px; letter-spacing: .24em; text-transform: uppercase; color: rgba(26, 15, 10, .72); }
+.fp-compass { position: absolute; z-index: 4; left: calc(var(--pad) + var(--sal) + 10px); top: calc(var(--sat) + 86px); width: 62px; height: 58px; transform: rotate(-24deg); background: rgba(26, 15, 10, .62); pointer-events: none;
+  -webkit-mask: url(../img/ui/compass.png) center / contain no-repeat; mask: url(../img/ui/compass.png) center / contain no-repeat; }
+.fp-views { position: absolute; inset: 0; pointer-events: none; }
+.fp-view { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 7px; white-space: nowrap;
+  font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: rgba(26, 15, 10, .6); }
+.fp-view i { position: relative; display: block; width: 30px; height: 1px; background: currentColor; transform-origin: 50% 50%; }
+.fp-view i::after { content: ""; position: absolute; right: -1px; top: -3px; border: 3.5px solid transparent; border-left: 6px solid currentColor; border-right: 0; }
+@media (pointer: coarse) { .fp-compass { top: calc(var(--sat) + 120px); } }
+@media (orientation: portrait), (max-width: 640px), (max-height: 500px) { .fp-elev { display: none; } .fp-view { font-size: 8px; letter-spacing: .16em; gap: 4px; } .fp-view i { width: 20px; } .fp-compass { width: 44px; height: 42px; } }
+.fp-elev { width: clamp(200px, 15vw, 270px); }
+.fe-r.is-on { background: rgba(146, 124, 110, .95); }
+.fe-o.is-on { background: rgba(96, 121, 117, .95); }
+@media (orientation: portrait), (max-width: 640px) { .fp-views { display: none; } .fp-compass { left: auto; right: calc(var(--pad) + var(--sar) + 8px); top: calc(var(--sat) + 66px); } }

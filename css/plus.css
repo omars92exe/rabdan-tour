@@ -81,3 +81,10 @@
   .sp-title { font-size: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { .saved-panel, .fav svg { transition: none; } }
+
+/* 8 Dec: "Favourites" (the list) never looks like the heart (save this home) */
+.saved-link .ic-list { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.saved-link .ic-list circle { fill: currentColor; stroke: none; }
+.fav-here { gap: 9px; }
+.fav-here .t { letter-spacing: .14em; }
+@media (min-width: 721px) and (max-width: 1366px) and (pointer: coarse) { .saved-link .t, .fav-here .t { display: inline !important; } }   /* iPads keep the words */

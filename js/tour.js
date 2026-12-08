@@ -42,7 +42,8 @@
       o.floor = +o.floor; o.status = (o.status || 'available').toLowerCase(); return o; });
   }
   const typeName = t => S.data.types[t].name;
-  const typeLabel = u => { const c = S.cp && S.cp.units && S.cp.units[u.unit]; return c && /penthouse/i.test(c.title) ? `Penthouse \u00b7 ${typeName(u.type)}` : typeName(u.type); };   // the sheet's own name for the level-7 homes
+  const isPent = u => { const c = S.cp && S.cp.units && S.cp.units[u.unit]; return !!(c && /penthouse/i.test(c.title) && u.type === 'br3'); };   // 8 Dec: Floorplan V2 shows ONE penthouse (719); 720's sheet only carries the level's heading
+  const typeLabel = u => isPent(u) ? `Penthouse \u00b7 ${typeName(u.type)}` : typeName(u.type);   // the sheet's own name for the level-7 homes
   const matches = u => (S.type === 'all' || u.type === S.type) && (!S.availOnly || u.status === 'available');
   const filterKey = () => (S.type === 'all' && !S.availOnly) ? '' : S.type + '|' + S.availOnly;
   // vertical lens: 64 on landscape screens keeps rooms square (78 stretched the edges); upright phones need a taller view to see the same width
@@ -650,7 +651,8 @@
   function scrubSeek() {
     const vd = SV[SCR.vk]; if (!vd || vd.seeking || SCR.vt == null || vd.readyState < 1) return;
     const D = vd.duration || 4.04; let t = Math.min(D - 0.02, Math.max(0, SCR.vt * D));
-    if (!vd.__ready || !SCR.shown || Math.abs(vd.currentTime - t) > 0.015 || vd.style.opacity !== '1') { if (Math.abs(vd.currentTime - t) < 0.001) t += 0.001; try { vd.currentTime = t; } catch (e) {} }
+    if (SCR.shown && vd.style.opacity === '1' && vd.__lastT === t) return;          // already asked for this frame (fastSeek lands on a keyframe near it)
+    if (!vd.__ready || !SCR.shown || Math.abs(vd.currentTime - t) > 0.015 || vd.style.opacity !== '1') { vd.__lastT = t; if (Math.abs(vd.currentTime - t) < 0.001) t += 0.001; try { if (COARSE && SCR.shown && typeof vd.fastSeek === 'function') vd.fastSeek(t); else vd.currentTime = t; } catch (e) {} }   // 8 Dec (user: iPad must be very smooth): while a finger holds, Safari's fastSeek lands on the nearest keyframe (every 4th frame) at once
   }
   /* 1 Dec, later (user: "it glitches while moving; the web must be different from touch; I want the 3D experience we had"):
      MOUSE = the frame packs again (img/hero/pack, 49 frames per quarter-orbit, decoded ahead into bitmaps): a frame is drawn
@@ -901,7 +903,59 @@
     // the other apartments stay exactly as they are: only the hovered / chosen home (or office) lights up
     if (sel && FL.d.units[sel]) draw(g, sel, 1);
     if (hv && hv !== sel && FL.d.units[hv]) draw(g, hv, 0.85);
-    g.globalAlpha = 1; floorNums(hv);
+    g.globalAlpha = 1; floorNums(hv); fpDecor();
+  }
+  /* 8 Dec (user: "the consultant's Floorplan V2 has nice visuals - use them, like the small icons"): the plan wears the
+     consultant's own furniture - the building elevation with this level lit (the PDF's own band rectangles: residences in
+     taupe, offices in green), the compass true to the building (north 42 deg right of plan-up), and the views named as in
+     the floor plans: Community View to the north, east and west, MBZ Road & Motor City View to the south. */
+  const EB = { 1: { r: [.1586, .7456, .4581, .0374], o: [.6167, .7456, .2577, .0374] }, 2: { r: [.1586, .7082, .4581, .0374], o: [.6167, .7082, .2577, .0374] },
+    3: { r: [.1586, .6658, .4581, .0374], o: [.6167, .6658, .2357, .0374] }, 4: { r: [.1586, .6209, .4581, .0374], o: [.6167, .6209, .2511, .0374] },
+    5: { r: [.1586, .5761, .4581, .0374], o: [.6167, .5761, .2489, .0374] }, 6: { r: [.1586, .5287, .4581, .0374], o: [.6167, .5287, .2511, .0374] },
+    7: { r: [.1586, .4831, .4581, .0374], o: [.6167, .4831, .2511, .0374] }, 8: { r: [.1586, .4382, .4581, .0374], o: [.6167, .4382, .2489, .0374] },
+    9: { r: [.1476, .394, .4692, .0374], o: [.6035, .3965, .2621, .0374] }, 10: { r: [.152, .3516, .4648, .0374], o: [.6167, .3516, .2489, .0374] },
+    11: { r: [.1498, .3067, .467, .0374], o: [.6167, .3067, .2467, .0374] }, 12: { r: [.1454, .2594, .4758, .0399], r2: [.6211, .2594, .163, .0266] },
+    13: { r: [.1476, .212, .6344, .0474] }, 14: { r: [.1498, .1696, .6322, .0374] } };
+  const FPD = { N: [-0.531, -0.847], S: [0.531, 0.847], E: [0.972, -0.234], W: [-0.972, 0.234] };   // the plan's compass directions on the drawing (one camera for every level)
+  const FP = { key: null };
+  function fpDecorBuild() {
+    const st = $('#floorStage'); if (st.querySelector('.fp-elev')) return;
+    const e = el('div', 'fp-elev'), art = el('div', 'fe-art'); e.append(art);
+    Object.entries(EB).forEach(([lv, b]) => ['r', 'r2', 'o'].forEach(k => { if (!b[k]) return; const [x, y, w, h] = b[k];
+      const s = el('button', 'fe-b ' + (k === 'o' ? 'fe-o' : 'fe-r')); s.type = 'button'; s.dataset.lv = lv; s.dataset.k = k;
+      Object.assign(s.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' });
+      s.setAttribute('aria-label', `${k === 'o' ? 'Offices' : 'Residences'}, level ${lv}`); art.appendChild(s); }));
+    e.append(el('p', 'fe-lbl')); st.appendChild(e);
+    e.addEventListener('click', ev => { const b = ev.target.closest('.fe-b'); if (!b || S.busy) return; const lv = +b.dataset.lv;
+      if (FL.lv === 'off') { if (b.dataset.k === 'o') { S.osel = lv; openOffPlan(lv, true); } }
+      else if (b.dataset.k !== 'o' && lv !== FL.lv) setLevel(lv); });
+    const c = el('div', 'fp-compass'); c.setAttribute('aria-hidden', 'true'); st.appendChild(c);
+    const v = el('div', 'fp-views'); v.setAttribute('aria-hidden', 'true'); fpic.appendChild(v);
+  }
+  function fpDecor() {
+    fpDecorBuild(); const off = FL.lv === 'off', lv = off ? S.osel : FL.lv, e = $('#floorStage .fp-elev');
+    e.classList.toggle('is-off', off);
+    e.querySelectorAll('.fe-b').forEach(b => b.classList.toggle('is-on', +b.dataset.lv === lv && (off ? b.dataset.k === 'o' : b.dataset.k !== 'o')));
+    const l = e.querySelector('.fe-lbl'), t = `${off ? 'Offices' : 'Residences'} · Level ${pad2(lv)}`; if (l.textContent !== t) l.textContent = t;
+    const key = (off ? 'o' : 'r') + lv + ':' + (FL.d ? FL.d.img_src : ''); if (FP.key !== key) { FP.key = key; fpViews(); }
+  }
+  function fpViews() {
+    const box = $('#floorPic .fp-views'); if (!box) return; box.textContent = ''; if (!FL.d || !FL.d.units) return;
+    const W = FL.d.w, H = FL.d.h, us = Object.values(FL.d.units).filter(u => u.box); if (!us.length) return;
+    let cx = 0, cy = 0; us.forEach(u => { cx += (u.box[0] + u.box[2]) / 2; cy += (u.box[1] + u.box[3]) / 2; }); cx /= us.length; cy /= us.length;
+    const lab = { N: 'Community View', E: 'Community View', W: 'Community View', S: 'MBZ Road & Motor City View' };
+    for (const k of ['N', 'E', 'S', 'W']) {
+      const [dx, dy] = FPD[k]; let ext = 0, lo = Infinity;
+      const pr = u => [[u.box[0], u.box[1]], [u.box[2], u.box[1]], [u.box[0], u.box[3]], [u.box[2], u.box[3]]].map(([x, y]) => (x - cx) * dx + (y - cy) * dy);
+      us.forEach(u => { const p = Math.max(...pr(u)); ext = Math.max(ext, p); lo = Math.min(lo, p); });
+      const side = us.filter(u => Math.max(...pr(u)) >= ext - (ext - lo) * 0.18);          // the homes on this side of the building
+      let sx = 0, sy = 0; side.forEach(u => { sx += (u.box[0] + u.box[2]) / 2; sy += (u.box[1] + u.box[3]) / 2; }); sx /= side.length; sy /= side.length;
+      const along = (sx - cx) * dx + (sy - cy) * dy, m = 95 + (ext - along);                 // from the middle of that side, out past its edge
+      let x = sx + dx * m, y = sy + dy * m;
+      x = clamp(x, W * 0.08, W * 0.92); y = clamp(y, H * 0.11, H * 0.94);
+      const t = el('div', 'fp-view fp-' + k.toLowerCase()); t.style.left = (x / W * 100) + '%'; t.style.top = (y / H * 100) + '%';
+      const a = el('i'); a.style.transform = `rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`; t.append(a, el('span', '', lab[k])); box.appendChild(t);
+    }
   }
   function floorUnitAt(cx, cy) {
     if (!FL.ids) return null; const r = fpic.getBoundingClientRect();
@@ -972,7 +1026,7 @@
     });
   }
   const planOn = () => root.dataset.plan === '1';
-  function syncPaper() { root.dataset.paper = S.mode === 'tower' && (S.stage === 'plan' || planOn()) ? '1' : '0'; }
+  function syncPaper() { root.dataset.paper = S.mode === 'tower' && (S.stage === 'plan' || planOn()) ? '1' : '0'; picBackSync(); }
   function unitLayout() {
     const W = root.clientWidth, H = root.clientHeight, sm = small();
     const panel = $('#panel').getBoundingClientRect(), r0 = root.getBoundingClientRect();
@@ -1074,7 +1128,7 @@
   function findWire() {
     const inp = $('#findIn'), list = $('#findList'), x = $('#findX'); if (!inp) return; let rows = [], on = -1;
     const TW = [[/\b(studio|st)\b/, 'studio'], [/\b(1|one)\s*(br|bed|bedroom)s?\b|\b1br\b/, 'br1'], [/\b(2|two)\s*(br|bed|bedroom)s?\b|\b2br\b/, 'br2'], [/\b(3|three)\s*(br|bed|bedroom)s?\b|\b3br\b/, 'br3']];
-    const VW = [[/arjan/, 'arjan'], [/court|garden/, 'courtyard'], [/pool|deck/, 'pool'], [/autodrome|race|track/, 'autodrome'], [/\beast\b/, 'east'], [/\bwest\b/, 'west'], [/\bnorth\b/, 'north'], [/\bsouth\b/, 'south']];
+    const VW = [[/arjan|community/, 'arjan'], [/mbz|motor ?city/, 'south'], [/court|garden/, 'courtyard'], [/pool|deck/, 'pool'], [/autodrome|race|track/, 'autodrome'], [/\beast\b/, 'east'], [/\bwest\b/, 'west'], [/\bnorth\b/, 'north'], [/\bsouth\b/, 'south']];
     function run() {
       const q = inp.value.toLowerCase().trim(); x.hidden = !q; rows = []; on = -1;
       if (!q) { list.hidden = true; list.textContent = ''; return; }
@@ -1087,7 +1141,7 @@
       if (level && level >= 1 && level <= 14 && !type && !views.length && !num) rows.push({ kind: 'lv', lv: level, label: `L${pad2(level)}`, line: `Level ${level} · ${S.units.filter(u => u.floor === level).length} residences`, tag: '' });
       let hits = S.units.filter(u => {
         if (type && u.type !== type) return false; if (level && u.floor !== level) return false; if (avail && u.status !== 'available') return false;
-        const cp = S.cp && S.cp.units && S.cp.units[u.unit]; if (pent && !(cp && /penthouse/i.test(cp.title))) return false;
+        if (pent && !isPent(u)) return false;
         const o = (S.data.outlook[u.unit] || '').toLowerCase();
         if (views.some(k => !(k === 'courtyard' ? /court|garden/.test(o) : k === 'pool' ? /pool/.test(o) : o.includes(k)))) return false;
         if (num && !u.unit.startsWith(num)) return false;
@@ -1281,7 +1335,7 @@
     $('#cardLine').textContent = terraceOf(u) ? toTerr(T.line) : T.line;
     facts.textContent = '';
     const row = (k, v, cls) => { const dd = el('dd'); if (cls) dd.appendChild(el('span', cls, v)); else dd.textContent = v; facts.append(el('dt', '', k), dd); };
-    row('Type', cp && /penthouse/i.test(cp.title) ? `Penthouse \u00b7 ${T.name}` : T.name);
+    row('Type', isPent(u) ? `Penthouse \u00b7 ${T.name}` : T.name);
     if (S.data.outlook[u.unit]) row('Outlook', S.data.outlook[u.unit]);
     if (cp) { const k = r => cp.rooms.filter(q => q.k === r).length, nb = k('BATH') + k('M.BATH'), W = ['', 'One', 'Two', 'Three', 'Four', 'Five'];   // the maid's bathroom is named with the maid's room, so 719 reads "three bathrooms" like its line
       const has = [[nb > 1 ? `${W[nb] || nb} bathrooms` : 'Bathroom', nb > 0], ['powder room', k('POWDER')], ['dressing room', k('DRESS')], ['study', k('STUDY')], ['store and laundry', k('STORE / LAUNDRY')],
@@ -1296,8 +1350,12 @@
     clearTimeout(warm); if (ok) warm = setTimeout(() => { const f = typeOf(u).scenes.find(s => !isPhoto(s)) || typeOf(u).scenes[0]; RabdanPano.load(panoSrc(f)).catch(() => {});   // the home's own first room (its side and height), ready before 'Enter'
       try { if (!pano) pano = newPano(); pano.keep([panoSrc(f)]); pano.prime(panoSrc(f)); } catch (e) {} }, 350);    // and already on the graphics card, so the dive never stutters
   }
+  // 8 Dec (user, iPad: "the back button should be top left, where one can see it, nicely designed"): on phones AND touch
+  // tablets the way back sits on the picture, top left - from a home back to all residences, from a level plan back to the tower
+  function picBackSync() { const b = $('#picBack'); if (!b) return; const show = (small() || COARSE) && S.mode === 'tower' && (!!S.unit || S.stage === 'plan');
+    b.hidden = !show; }   // its words come from fx.js (the breadcrumb owner)
   function render() {
-    $('#browse').hidden = !!S.unit; $('#card').hidden = !S.unit; $('#picBack').hidden = !S.unit || !small();
+    $('#browse').hidden = !!S.unit; $('#card').hidden = !S.unit; picBackSync();
     if (S.unit) renderCard(); else renderBrowse();
     panelReveal(); notify();
     if (small()) requestAnimationFrame(() => { layout(); paint(); });
@@ -1881,8 +1939,8 @@
     $('#levelUp').addEventListener('click', () => setLevel(S.level + 1));
     $('#levelDown').addEventListener('click', () => setLevel(S.level - 1));
     $('#cardClose').addEventListener('click', () => hist.back(() => select(null, true, true)));
-    $('#picBack').addEventListener('click', () => hist.back(() => select(null, true, true)));
-    addEventListener('resize', () => { $('#picBack').hidden = !S.unit || !small(); });
+    $('#picBack').addEventListener('click', () => { if (S.unit) hist.back(() => select(null, true, true)); else if (S.stage === 'plan') $('#planBack').click(); });
+    addEventListener('resize', picBackSync);
     $('#enterBtn').addEventListener('click', enter);
     $('#backBtn').addEventListener('click', () => hist.back(leave));
     addEventListener('popstate', e => applyState(e.state));
