@@ -56,7 +56,7 @@
   const curT = () => S.office ? OFFT() : typeOf(S.by[S.unit]);
   const curScene = () => (S.data && (S.office || S.unit)) ? curT().scenes[S.scene] : null;
   const homeFov = () => { const a = innerWidth / innerHeight; if (a < 1 / 1.15) return 96;
-    return Math.min(60, 2 * Math.atan(Math.tan(42 * Math.PI / 180) / a) * 180 / Math.PI); };   // 30 Nov (user: tables and balconies looked bent): never wider than 84 degrees across, a normal architectural lens; 64 / 100 stretched the edges
+    return Math.min(66, 2 * Math.atan(Math.tan(46.5 * Math.PI / 180) / a) * 180 / Math.PI); };   // 11 Dec (user: "I can't see anything of the room - zoom out a little"): 93 degrees across (was 84; 100 bent the edges on 30 Nov)
   // a residence's rooms, with the balcony picture of its own side (south to the Autodrome, Arjan, or the courtyard garden)
   // one height band for the whole home: if any room lacks this floor's band, every room uses the middle height, so the horizon never jumps between rooms
   // a home drawn as the mirror image of the designer's plan sees the same rooms mirrored: every heading flips sign
@@ -1281,7 +1281,7 @@
     pano.mirror = false;
     if (isPhoto(sc0)) await phLoad(sc0.photos[pi].small || phSrc(sc0.photos[pi]));
     else if (sc0.pano) {                              // a 360 room (the lobby): load and show it before the room fades up, like a home's first room
-      photoHide(); pano.minFov = 40; pano.maxFov = lensOf(sc0) + 3;
+      photoHide(); pano.minFov = 40; pano.maxFov = lensOf(sc0) + 6;
       try { await pano.show(panoSrc(sc0), sc0.yaw || 0, sc0.pitch || 0); pano.setFov(lensOf(sc0)); } catch (e) { console.error(e); S.busy = false; S.office = false; return; }
     }
     root.classList.add('is-crossing'); chapter('Rabdan Edition \u00b7 Levels 1 to 11', si ? sc0.name : 'The offices', 'light');
@@ -1377,7 +1377,7 @@
     const stage = pl ? ustage : fl ? $('#floorStage') : viewsEl;
     if (!pano) try { pano = newPano(); } catch (e) { console.error(e); S.busy = false; return; }   // no WebGL: stay usable outside
     pano.mirror = mirrorOf(u); S.scene = si;
-    pano.minFov = 40; pano.maxFov = lensOf(pz) + 3;
+    pano.minFov = 40; pano.maxFov = lensOf(pz) + 6;
     const loaded = isPhoto(first) ? Promise.all([pano.show(panoSrc(pz), pz.yaw || 0, pz.pitch || 0), phLoad(first.photos[0].small || phSrc(first.photos[0]))]) : pano.show(panoSrc(first), first.yaw || 0, first.pitch || 0);
     root.classList.add('is-moving', 'is-crossing'); cursorLabel(''); setSheet(false);
     chapter(`${T.name} \u00b7 Level ${u.floor}`, `Residence ${u.unit}`, root.dataset.paper === '1' ? 'dark' : 'light');
@@ -1688,7 +1688,7 @@
     if (!reduce) cap.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 360, easing: E_IN, fill: 'forwards' });
     try {
       shotsCloseNow(); shotsBtn.hidden = true;
-      pano.maxFov = lensOf(next) + 3;
+      pano.maxFov = lensOf(next) + 6;
       fetching(isPhoto(next) ? phLoad(next.photos[0].small || phSrc(next.photos[0])) : RabdanPano.load(panoSrc(next)).catch(() => {}));
       const mid = () => capSet(next);                                       // the new room's words arrive as its picture does
       if (link && !isPhoto(next) && !isPhoto(cur)) await pano.walk(panoSrc(next), { via: link.yaw, yaw: arriveOf(T, cur, next, link), pitch: next.pitch || 0, home: lensOf(next), mid });
@@ -1971,7 +1971,7 @@
     [root, $('.tower'), interior].forEach(n => n.addEventListener('scroll', () => { n.scrollTop = 0; n.scrollLeft = 0; }));
     let rz = 0, lastW = innerWidth; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => {
       if (innerWidth !== lastW) { lastW = innerWidth; V.forEach(v => v.px = null); } layout(); paint(); if (S.stage === 'plan') { floorLayout(); floorTint(); } if (planOn()) unitLayout();
-      if (pano && S.mode === 'interior' && !pano.busy) { const f = lensOf(curScene()); pano.maxFov = f + 3; pano.tfov = f; }   // turning the phone re-fits the lens
+      if (pano && S.mode === 'interior' && !pano.busy) { const f = lensOf(curScene()); pano.maxFov = f + 6; pano.tfov = f; }   // turning the phone re-fits the lens
       if (small()) renderBrowse(); }); });
     if (EDIT) editWire();
     cursorWire(); sheetWire();
