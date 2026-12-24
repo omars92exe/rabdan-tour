@@ -1,4 +1,3 @@
-# Rabdan Edition tour - availability. status: available | reserved | sold. No prices in the tour (user, 29 Nov: prices are given in person). Unit = level + number on the floor plan.
 unit,floor,type,status,area_sqft,view
 101,1,br1,available,,
 102,1,studio,available,,

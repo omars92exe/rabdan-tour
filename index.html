@@ -6,16 +6,31 @@
 <title>Rabdan Edition — Choose your residence</title>
 <meta name="theme-color" content="#1A0F0A">
 <meta name="description" content="Rabdan Edition, Arjan, Dubai. Choose your residence on the tower, floor by floor, then step inside and walk through every room in 360°.">
+<meta property="og:url" content="https://omars92exe.github.io/rabdan-tour/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rabdan Edition">
+<meta property="og:title" content="Rabdan Edition — Virtual Tour">
+<meta property="og:description" content="Rabdan Edition, Arjan, Dubai. Choose your residence and walk through every room in 360°.">
+<meta property="og:image" content="https://omars92exe.github.io/rabdan-tour/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The crown of Rabdan Edition with the words Virtual Tour">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://omars92exe.github.io/rabdan-tour/img/share.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231A0F0A'/%3E%3Ctext x='16' y='23' font-family='Optima,Georgia' font-size='20' text-anchor='middle' fill='%23EFE1D5'%3ER%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/tour.css?v=1208fp2">
-<link rel="stylesheet" href="css/fx.css?v=1128x103737">
-<link rel="stylesheet" href="css/plus.css?v=1208fp1">
-<link rel="stylesheet" href="css/ground.css?v=1211g3">
+<link rel="preload" as="image" href="img/logo.png" crossorigin="anonymous">
+<link rel="stylesheet" href="css/tour.css?v=1798114744">
+<link rel="stylesheet" href="css/fx.css?v=1798114744">
+<link rel="stylesheet" href="css/plus.css?v=1798114744">
+<link rel="stylesheet" href="css/ground.css?v=1798114744">
+<link rel="stylesheet" href="css/extra.css?v=1798114744">
+<link rel="stylesheet" href="css/offices.css?v=1798114744">
+<link rel="stylesheet" href="css/turn.css?v=1798114744">
+<script>(function(){var i=new Image();i.onload=i.onerror=function(){window.rabdanNoAvif=!(i.width>0)};i.src="data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAGQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAACAAAAAgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAIW1kYXQSAAoFGAi/YEIyDhgACiiihAAAsBNcJ1gR"})()</script>
 </head>
 <body>
 <div id="tour" class="tour is-loading" data-view="tower">
 
-  <!-- ───────── Tower ───────── -->
   <section class="tower" aria-label="Choose your residence">
     <div class="views" id="views"></div>
     <button class="pic-back" id="picBack" hidden aria-label="Back to all residences"><span aria-hidden="true">←</span> All residences</button>
@@ -56,13 +71,13 @@
           </div>
           <div class="unit-chips off-chips" id="offChips"></div>
           <button class="btn solid" id="offPlanBtn"><span>Open the floor plan</span><i aria-hidden="true">→</i></button>
-          <button class="btn line" id="offTourBtn"><span>See the offices</span><i aria-hidden="true">→</i></button>
+          <button class="btn line" id="offTourBtn"><span>Lobby and shared spaces</span><i aria-hidden="true">→</i></button>
           <button class="btn line" id="offRegister"><span>Register interest</span></button>
         </div>
         <div class="res-only">
         <div class="find" id="find" role="search">
           <svg class="find-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.6"/><path d="M12.8 12.8l4.2 4.2"/></svg>
-          <input id="findIn" type="search" autocomplete="off" spellcheck="false" placeholder="Search: 905, 2 bedroom, level 9, pool…" aria-label="Search residences" aria-controls="findList">
+          <input id="findIn" type="search" autocomplete="off" spellcheck="false" placeholder="Search 905 or 2 bedroom" aria-label="Search residences" aria-controls="findList">
           <button class="find-x" id="findX" type="button" aria-label="Clear search" hidden>×</button>
           <div class="find-list" id="findList" role="listbox" hidden></div>
         </div>
@@ -74,7 +89,7 @@
         <p class="intro">Choose a home on the building and it lights up. Turn the tower to see every side.</p>
 
         <div class="chips" id="typeChips" role="radiogroup" aria-label="Residence type"></div>
-        <label class="check"><input type="checkbox" id="availOnly"><span></span>Available only</label>
+        <label class="check" hidden><input type="checkbox" id="availOnly"><span></span>Available only</label>
         <p class="match" id="matchLine"></p>
 
         <div class="level">
@@ -83,7 +98,7 @@
           <span class="level-steps"><button class="round small" id="levelDown" aria-label="Lower level">−</button><button class="round small" id="levelUp" aria-label="Higher level">+</button></span>
         </div>
         <div class="unit-chips" id="unitChips"></div>
-        <p class="legend"><i class="k"></i>Available <i class="k is-reserved"></i>Reserved <i class="k is-sold"></i>Sold</p>
+        <p class="legend" hidden><i class="k"></i>Available <i class="k is-reserved"></i>Reserved <i class="k is-sold"></i>Sold</p>
         </div>
       </div>
 
@@ -92,6 +107,7 @@
         <p class="eyebrow" id="cardEyebrow"></p>
         <h2 class="card-no" id="cardNo"></h2>
         <p class="card-line" id="cardLine"></p>
+        <div class="card-area" id="cardArea" hidden></div>
         <dl class="facts" id="cardFacts"></dl>
         <button class="btn solid" id="enterBtn"><span>Enter the residence</span><i aria-hidden="true">→</i></button>
         <button class="btn line" id="cardRegister"><span>Register interest</span></button>
@@ -100,7 +116,6 @@
     </aside>
   </section>
 
-  <!-- ───────── Interior ───────── -->
   <section class="interior" aria-label="Inside the residence" aria-hidden="true">
     <canvas id="pano"></canvas>
     <div class="photo" id="photo" hidden><div class="ph-stage"></div><div class="ph-nav" role="tablist"></div><button class="ph-close" id="phClose" type="button" aria-label="Back to the 360 view" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg><span>360 view</span></button></div>
@@ -113,26 +128,24 @@
       <h2 class="caption-title" id="capTitle"></h2>
       <p class="caption-line" id="capLine"></p>
     </div>
+    <button class="back-room" id="backRoom" type="button" hidden><i aria-hidden="true">←</i> <span></span></button>
     <nav class="rooms" id="rooms" aria-label="Rooms"></nav>
     <figure class="mini" id="mini" hidden><div class="mini-pic"><img id="miniImg" alt=""><i class="mini-dot" id="miniDot"><b class="mini-cone" id="miniCone" hidden></b></i></div><figcaption id="miniCap">You are here</figcaption></figure>
     <p class="look-hint" id="lookHint">Drag to look around</p>
   </section>
 
-  <!-- chapter titles cross the frame during the dives ("Level 07", "Residence 703") -->
   <div class="chapter-fog" id="chapterFog" aria-hidden="true"></div>
   <div class="chapter" id="chapter" aria-hidden="true"><p class="chapter-eyebrow"></p><h2 class="chapter-title"><span></span></h2><i class="chapter-rule"></i></div>
 
-  <!-- ───────── Chrome ───────── -->
   <header class="bar">
     <div class="bar-left">
       <button class="link back" id="backBtn"><i aria-hidden="true">←</i> Back<span class="long"> to the tower</span></button>
-      <div class="brand"><strong>Rabdan Edition</strong><span>Arjan, Dubai</span></div>
+      <div class="brand"><strong aria-label="Rabdan Edition"><i class="logo"></i></strong><span>Arjan, Dubai</span></div>
     </div>
     <div class="looks" id="looks" role="radiogroup" aria-label="Time of day" hidden></div>
     <button class="link" id="registerBtn">Register interest</button>
   </header>
 
-  <!-- ───────── Register ───────── -->
   <div class="modal" id="modal" aria-hidden="true">
     <form class="modal-card" id="registerForm" novalidate>
       <button type="button" class="x" id="modalClose" aria-label="Close">×</button>
@@ -147,13 +160,16 @@
     </form>
   </div>
 
-  <div class="loader" aria-hidden="true"><span class="ld-word">Rabdan Edition</span><span class="ld-sub">Arjan · Dubai</span><i class="ld-bar"><b></b></i><em class="ld-pct">0%</em></div>
+  <div class="loader" aria-hidden="true"><i class="logo"></i><span class="ld-sub">Arjan, Dubai</span><i class="ld-bar"><b></b></i><em class="ld-pct">0%</em></div>
   <div class="cursor" id="cursor" aria-hidden="true"><svg class="cur-a" viewBox="-10 -10 40 40" width="40" height="40" aria-hidden="true"><g transform="rotate(-32) scale(.052) translate(-40 0)"><path d="M0 0H80L284 387H202Z"/><path d="M-178 387C-128 302-78 192 4 181L104 175C50 190 4 242-102 387Z"/></g></svg><span></span></div>
 </div>
-<script src="js/pano.js?v=1130tr1" defer></script>
-<script src="js/tour.js?v=1211a" defer></script>
-<script src="js/plus.js?v=1208fp1" defer></script>
-<script src="js/fx.js?v=1208fp1" defer></script>
-<script src="js/ground.js?v=1211g3" defer></script>
+<script src="js/i18n.js?v=1798114744" defer></script>
+<script src="js/pano.js?v=1798114744" defer></script>
+<script src="js/extra.js?v=1798114744" defer></script>
+<script src="js/orbit.js?v=1798114744" defer></script>
+<script src="js/tour.js?v=1798114744" defer></script>
+<script src="js/plus.js?v=1798114744" defer></script>
+<script src="js/fx.js?v=1798114744" defer></script>
+<script src="js/ground.js?v=1798114744" defer></script>
 </body>
 </html>
